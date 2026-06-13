@@ -1,0 +1,91 @@
+PICO-9 listing for program1
+========================================
+
+PC    MACHINE      SOURCE
+0000  010001000  AND R1, R0               ; clear scratch
+0001  010010000  AND R2, R0               ; clear a_hi
+0002  010011000  AND R3, R0               ; clear a_lo
+0003  010100000  AND R4, R0               ; clear b_hi / d
+0004  010101000  AND R5, R0               ; clear b_lo / d_lo / min/max scratch
+0005  010110000  AND R6, R0               ; clear i_ptr
+0006  010111000  AND R7, R0               ; clear j_ptr
+0007  100000000  LDI 0                    ; R1 = 0x00
+0008  100010001  LDH 1                    ; R1 = 0x10 (= 16)
+0009  100101001  MOV R2, R1               ; R2 = 16
+0010  100000000  LDI 0
+0011  100010100  LDH 4                    ; R1 = 0x40 (= 64)
+0012  101100001  ST R2, [R1]              ; mem[64] = 16
+0013  110111001  INC R1                   ; R1 = 0x41 (= 65)
+0014  011010010  XOR R2, R2               ; R2 = 0
+0015  101100001  ST R2, [R1]              ; mem[65] = 0
+0016  011111111  XOR R7, R7
+0017  111101000  CLC
+0018  000111110  ADD R7, R6               ; R7 = R6 (copy, R6 untouched)
+0019  100001110  LDI 0xE
+0020  100010011  LDH 3                    ; R1 = 0x3E (= 62)
+0021  111110000  SEC
+0022  001111001  SUB R7, R1               ; R7 = R6 - 62 ; Z=1 iff R6 == 62
+0023  111000111  BEQ J7                   ; done
+0024  101000110  LD R2, [R6]              ; R2 = a_hi = mem[i]
+0025  110111110  INC R6                   ; R6 = i + 1
+0026  101001110  LD R3, [R6]              ; R3 = a_lo = mem[i+1]
+0027  110111110  INC R6                   ; R6 = i + 2 = next i AND j_start
+0028  011111111  XOR R7, R7
+0029  111101000  CLC
+0030  000111110  ADD R7, R6               ; R7 = R6 = i + 2
+0031  011100100  XOR R4, R4
+0032  111101000  CLC
+0033  000100111  ADD R4, R7               ; R4 = R7 (copy, R7 untouched)
+0034  100000000  LDI 0
+0035  100010100  LDH 4                    ; R1 = 0x40 (= 64)
+0036  111110000  SEC
+0037  001100001  SUB R4, R1               ; R4 = R7 - 64 ; Z=1 iff R7 == 64
+0038  111000100  BEQ J4                   ; back to outer_top
+0039  101010111  LD R4, [R7]              ; R4 = b_hi = mem[j]
+0040  110111111  INC R7                   ; R7 = j + 1
+0041  101011111  LD R5, [R7]              ; R5 = b_lo = mem[j+1]
+0042  110111111  INC R7                   ; R7 = j + 2 (next inner iter)
+0043  011100010  XOR R4, R2               ; R4 = a_hi XOR b_hi
+0044  110110100  POPCNT R4                ; R4 = d_hi (0..8)
+0045  011101011  XOR R5, R3               ; R5 = a_lo XOR b_lo
+0046  110110101  POPCNT R5                ; R5 = d_lo (0..8)
+0047  111101000  CLC
+0048  000100101  ADD R4, R5               ; R4 = d
+0049  100000000  LDI 0
+0050  100010100  LDH 4                    ; R1 = 0x40 (= 64)
+0051  101011001  LD R5, [R1]              ; R5 = current min
+0052  111110000  SEC
+0053  001101100  SUB R5, R4               ; R5 = min - d  (range -16..16, V always 0)
+0054  111010000  BLT J0                   ; J0 = after_min
+0055  111000000  BEQ J0
+0056  101110001  ST R4, [R1]              ; mem[64] = d
+0057  110111001  INC R1                   ; R1 = 0x41 (= 65)
+0058  101011001  LD R5, [R1]              ; R5 = current max
+0059  111110000  SEC
+0060  001101100  SUB R5, R4               ; R5 = max - d
+0061  111010001  BLT J1                   ; J1 = update_max
+0062  111100010  JMP J2                   ; J2 = after_max
+0063  101110001  ST R4, [R1]              ; mem[65] = d
+0064  111100101  JMP J5                   ; back to inner_top
+0065  111111000  HALT
+
+Labels
+------
+  init                     = 0
+  outer_top                = 16
+  inner_top                = 31
+  after_min                = 57
+  update_max               = 63
+  after_max                = 64
+  done                     = 65
+
+JLUT image
+----------
+  J0 = 57  (0b0000111001)
+  J1 = 63  (0b0000111111)
+  J2 = 64  (0b0001000000)
+  J3 = 0  (0b0000000000)
+  J4 = 16  (0b0000010000)
+  J5 = 31  (0b0000011111)
+  J6 = 0  (0b0000000000)
+  J7 = 65  (0b0001000001)

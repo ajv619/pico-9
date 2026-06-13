@@ -1,0 +1,92 @@
+PROGRAM 2 (Closest & Farthest Arithmetic Pairs) — ModelSim / Questa
+====================================================================
+This folder is self-contained.  Files:
+  DUT.sv ProgCtr.sv InstROM.sv Ctrl.sv RegFile.sv ALU.sv dat_mem.sv JLUT.sv
+  mach_code.txt           (Program 2's assembled 9-bit image)
+  jlut.txt                (Program 2's 8-entry jump table; $readmemb'd by JLUT.sv)
+  test_bench2_new.sv      (course Program 2 test bench)
+  test0.txt .. test9.txt  (10 operand-set images, loaded by $readmemb;
+                           must live in the cwd, not a subfolder)
+
+JLUT.sv is now fixed, program-independent hardware (like InstROM.sv): it
+$readmemb's jlut.txt into an 8-entry table.  jlut.txt holds the Program 2
+image (J0=update_min, J1=after_min, J2=after_max, J3=do_negate,
+J4=after_negate, J5=outer_top, J6=inner_top, J7=done).
+
+
+STEP 1.  Open ModelSim and point its working directory at this folder
+---------------------------------------------------------------------
+    File -> Change Directory...
+    select  Milestone3_submission/simulation/program2_sim
+
+
+STEP 2.  Paste this into the Transcript window
+-----------------------------------------------
+    # --- begin paste --------------------------------------------------
+    vlib work
+    vmap work work
+    vlog -sv DUT.sv ProgCtr.sv InstROM.sv Ctrl.sv RegFile.sv ALU.sv dat_mem.sv JLUT.sv test_bench2_new.sv
+    vsim -voptargs="+acc" work.test_bench
+    add wave -position insertpoint sim:/test_bench/D1/clk
+    add wave -position insertpoint sim:/test_bench/D1/start
+    add wave -position insertpoint sim:/test_bench/D1/done
+    add wave -position insertpoint -radix unsigned sim:/test_bench/D1/PC
+    add wave -position insertpoint sim:/test_bench/D1/mach_code
+    add wave -position insertpoint -radix unsigned sim:/test_bench/D1/dm/core
+    run -all
+    # --- end paste ----------------------------------------------------
+
+
+STEP 3.  What to look for in the Transcript window
+--------------------------------------------------
+Per test case:
+
+    good Min = <N>
+    good Max = <N>
+
+Failures show "fail Min" or "MAD Max".
+
+At the end:
+
+    Minimum correct  10 / 10
+    Maximum correct  10 / 10
+
+Program 2's results are 16-bit, so each (Min, Max) lives in two memory
+bytes: Min in core[66:67], Max in core[68:69] (MSB-first).
+
+
+SCREENSHOTS TO TAKE FOR THE REPORT
+----------------------------------
+  [P2-a] Transcript window at end of run, showing the
+         "Minimum correct N/N" and "Maximum correct N/N" summary lines.
+
+  [P2-b] Wave window with clk / start / done / PC across the run.
+
+  [P2-c] dm/core array expanded, showing addresses 66, 67 (= Min as
+         two bytes) and 68, 69 (= Max) at the end of one sub-run.
+         Cross-reference these against the "good Min" / "good Max"
+         values printed in the Transcript for that sub-run.
+
+
+COMMON ISSUES
+-------------
+
+* Min and Max are off in only the LOW byte.
+    The 16-bit subtract didn't chain borrow.  Verify Ctrl.sv line ~103
+    has  AluCarryIn = ~Flags[2];  This program's correctness depends
+    entirely on multi-byte SUB chaining correctly.
+
+* Min always reads 0xFFFF (the sentinel), Max always reads 0x0000.
+    The compare branches never took.  Possible causes:
+      - Wrong or missing jlut.txt in this folder.  Confirm jlut.txt holds
+        Program 2's targets (J0=update_min @76, J1=after_min @81, etc.),
+        not another program's table.  If JLUT.sv can't $readmemb jlut.txt,
+        every Jump reads X and branches go wild.
+      - BCS condition inverted.  Per ALU.sv, C=1 means no borrow (ARM
+        convention).  BCS branches on C=1.
+
+* Absolute value is wrong for the most-negative 16-bit input (0x8000).
+    Expected — |-32768| doesn't fit in signed 16-bit, the program
+    returns 0x8000 (=32768 unsigned), which is the correct unsigned
+    abs.  The test bench compares against the actual unsigned diff so
+    this is fine.

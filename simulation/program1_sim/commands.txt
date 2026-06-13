@@ -1,0 +1,105 @@
+PROGRAM 1 (Closest & Farthest Hamming Pairs) — ModelSim / Questa
+=================================================================
+This folder is self-contained.  Every file ModelSim needs is here:
+  DUT.sv ProgCtr.sv InstROM.sv Ctrl.sv RegFile.sv ALU.sv dat_mem.sv JLUT.sv
+  mach_code.txt           (Program 1's assembled 9-bit image)
+  jlut.txt                (Program 1's 8-entry jump table; $readmemb'd by JLUT.sv)
+  test_bench_new.sv       (course Program 1 test bench)
+  test0.txt .. test9.txt  (10 operand-set images the test bench loads via
+                           $readmemb at the top of each sub-run; the bench
+                           expects them in the cwd, not in a subfolder)
+
+JLUT.sv is now fixed, program-independent hardware (like InstROM.sv): it
+$readmemb's jlut.txt into an 8-entry table.  jlut.txt holds the Program 1
+image (J0=after_min, J1=update_max, J2=after_max, J4=outer_top,
+J5=inner_top, J7=done).  mach_code.txt is the 1024-line, HALT-padded
+assembled image of program1.asm.  Both data files must live in the cwd.
+
+
+STEP 1.  Open ModelSim and point its working directory at this folder
+---------------------------------------------------------------------
+In ModelSim:
+    File -> Change Directory...
+    select  Milestone3_submission/simulation/program1_sim
+(or open ModelSim from a shell already cd'd into this folder)
+
+
+STEP 2.  Paste this into the Transcript window
+-----------------------------------------------
+The full block compiles all sources, elaborates the testbench, adds the
+useful signals to the wave window, and runs to completion.
+
+    # --- begin paste --------------------------------------------------
+    vlib work
+    vmap work work
+    vlog -sv DUT.sv ProgCtr.sv InstROM.sv Ctrl.sv RegFile.sv ALU.sv dat_mem.sv JLUT.sv test_bench_new.sv
+    vsim -voptargs="+acc" work.test_bench
+    add wave -position insertpoint sim:/test_bench/D1/clk
+    add wave -position insertpoint sim:/test_bench/D1/start
+    add wave -position insertpoint sim:/test_bench/D1/done
+    add wave -position insertpoint -radix unsigned sim:/test_bench/D1/PC
+    add wave -position insertpoint sim:/test_bench/D1/mach_code
+    add wave -position insertpoint -radix unsigned sim:/test_bench/D1/dm/core
+    run -all
+    # --- end paste ----------------------------------------------------
+
+The test bench will run 10 randomized test cases (test0.txt .. test9.txt
+are baked into the test bench) and print a pass/fail line for each.
+
+
+STEP 3.  What to look for in the Transcript window
+--------------------------------------------------
+Per test case, you want to see:
+
+    good Min = <N>
+    good Max = <N>
+
+Anything that starts with "fail Min" or "MAD Max" is a failure.
+
+At the very end you want:
+
+    Minimum correct  10 / 10
+    Maximum correct  10 / 10
+
+
+SCREENSHOTS TO TAKE FOR THE REPORT
+----------------------------------
+  [P1-a] Transcript window at end of run, showing the
+         "Minimum correct N/N" and "Maximum correct N/N" summary lines.
+
+  [P1-b] Wave window with clk / start / done / PC visible across the
+         whole run.  done should go high once at the end of each of the
+         10 sub-runs (each test case ends with HALT, then start re-asserts
+         for the next).
+
+  [P1-c] dm/core array expanded, hovering over addresses 64 and 65 at the
+         end of any one sub-run, showing min and max for that test case
+         match the "good Min" / "good Max" values from the Transcript.
+
+
+COMMON ISSUES
+-------------
+
+* "Module test_bench not found."
+    The course test bench module is literally called `test_bench` for
+    Program 1 (and `test_bench2`, `test_bench3` for the others, all
+    declared as `module test_bench;`).  If vsim complains, paste:
+        vsim -voptargs="+acc" work.test_bench
+
+* "Error: (vsim-3043) Could not find $readmemb file mach_code.txt"
+  (or jlut.txt)
+    ModelSim's working directory is not this folder.  Run `pwd` in the
+    Transcript and verify; use `cd` if needed.  Both mach_code.txt and
+    jlut.txt are $readmemb'd from the cwd at elaboration time.
+
+* All tests fail with results off by exactly 1 byte each, OR Program 1
+  runs forever without halting.
+    Almost certainly the Ctrl.sv SUB fix was reverted.  Confirm Ctrl.sv
+    line ~103 reads  AluCarryIn = ~Flags[2];  (with the tilde).  Without
+    it, SEC + SUB computes A - B - 1 instead of A - B and the exit-check
+    BEQ never fires.
+
+* Specific test case fails but others pass.
+    Compare the Transcript's "Min addr = a, b" / "Max pair = a, b" pair
+    against what your assembly produced.  Cross-reference program1.lst
+    (one folder up) with the PC trace in the wave window.

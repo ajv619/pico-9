@@ -1,0 +1,123 @@
+PROGRAM 3 (16x16 -> 32-bit Two's-Complement Multiply) — ModelSim / Questa
+==========================================================================
+This folder is self-contained.  Files:
+  DUT.sv ProgCtr.sv InstROM.sv Ctrl.sv RegFile.sv ALU.sv dat_mem.sv JLUT.sv
+  mach_code.txt           (Program 3's assembled 9-bit image; 212 active
+                           instructions + HALT padding to 1024)
+  jlut.txt                (Program 3's 8-entry jump table; $readmemb'd by JLUT.sv)
+  test_bench3_new.sv      (course Program 3 test bench)
+  test0.txt .. test9.txt  (10 operand-set images, loaded by $readmemb;
+                           must live in the cwd, not a subfolder)
+
+JLUT.sv is now fixed, program-independent hardware (like InstROM.sv): it
+$readmemb's jlut.txt into an 8-entry table.  jlut.txt holds the Program 3
+image (J0=inner_top, J1=inner_done, J2=do_add_a, J3=after_add_a,
+J4=do_neg32, J5=after_neg32, J6=outer_top, J7=done).
+
+
+STEP 1.  Open ModelSim and point its working directory at this folder
+---------------------------------------------------------------------
+    File -> Change Directory...
+    select  Milestone3_submission/simulation/program3_sim
+
+
+STEP 2.  Paste this into the Transcript window
+-----------------------------------------------
+Program 3 is the longest of the three (16 outer iters x ~16 inner iters x
+~40 instructions per inner iter, before the 32-bit final negate and the
+LSB-first -> MSB-first copy).  Expect a noticeably longer simulation
+than Programs 1 or 2.  Don't hit Stop early — give `run -all` time to
+finish.
+
+    # --- begin paste --------------------------------------------------
+    vlib work
+    vmap work work
+    vlog -sv DUT.sv ProgCtr.sv InstROM.sv Ctrl.sv RegFile.sv ALU.sv dat_mem.sv JLUT.sv test_bench3_new.sv
+    vsim -voptargs="+acc" work.test_bench
+    add wave -position insertpoint sim:/test_bench/D1/clk
+    add wave -position insertpoint sim:/test_bench/D1/start
+    add wave -position insertpoint sim:/test_bench/D1/done
+    add wave -position insertpoint -radix unsigned sim:/test_bench/D1/PC
+    add wave -position insertpoint sim:/test_bench/D1/mach_code
+    add wave -position insertpoint -radix decimal  sim:/test_bench/D1/dm/core
+    run -all
+    # --- end paste ----------------------------------------------------
+
+
+STEP 3.  What to look for in the Transcript window
+--------------------------------------------------
+For each of the 16 operand pairs in each test case, the test bench prints:
+
+    Yes!  <Tmp[2k+1]> * <Tmp[2k]> = <Prod[k]>           (correct)
+or
+    Boo!  <Tmp[2k+1]> * <Tmp[2k]> should = <Prod[k]>     (wrong)
+
+At the end of each sub-run:
+
+    Tests passed  <N> / 16
+
+And after all 10 test cases:
+
+    Tests passed  <total> / 160              (10 sub-runs x 16 pairs)
+
+You're aiming for 160/160 (or whatever the per-run total is - see the
+test bench's `itrs` constant near the top of test_bench3_new.sv).
+
+
+SCREENSHOTS TO TAKE FOR THE REPORT
+----------------------------------
+  [P3-a] Transcript window at end of run, showing the final
+         "Tests passed N/N" line and the last 16-20 "Yes!" lines so
+         the corpus of products is visible.
+
+  [P3-b] Wave window with clk / start / done / PC across one full
+         sub-run.  done should toggle high once per sub-run.
+
+  [P3-c] dm/core array expanded, showing addresses 64..127 at the end
+         of one sub-run.  Each four-byte group (64..67, 68..71, ...,
+         124..127) is one 32-bit product in MSB-first order.
+
+  Optional but nice: hover over scratch addresses 128..136 in the wave
+  window at the end of a sub-run to show the internal state
+  (|A|, |B|, P, negate_flag) for the audit trail.
+
+
+COMMON ISSUES
+-------------
+
+* Run hangs past ~30 s of wall time.
+    Most likely runaway PC.  Hit Pause, look at the PC value in the
+    wave window, cross-reference against program3.lst (one folder up)
+    to find what instruction it's stuck on.  Common culprits:
+      - Wrong or missing jlut.txt (Jptr targets point to PCs not in this
+        program, or JLUT.sv couldn't $readmemb it so Jump reads X).
+      - SUB Cin fix reverted in Ctrl.sv, so the outer-loop exit check
+        (SEC; SUB R4, R1 = N_byte - 64) never sets Z.
+
+* Sign-related test cases fail (one of A or B is negative), positive
+  test cases pass.
+    The branch-free abs trick assumes ASR (arithmetic shift right)
+    sign-extends.  Verify ALU.sv line ~85 reads
+        4'b0110: begin    // ASR
+          Y    = {A[7], A[7:1]};
+          ...
+    NOT  {1'b0, A[7:1]}  (which would be LSR).
+
+* Both signs are negative, result wrong by an off-by-one in the LSB.
+    The 32-bit final negate carry chain may not be propagating.
+    Verify the negate sequence:
+        INC R2
+        ADD R3, R0   ; Cin = C from INC
+        ADD R4, R0
+        ADD R5, R0
+    INC sets Cout = (operand == 0xFF).  If your ALU does something
+    different for INC, the negate chain breaks.
+
+* The product appears byte-reversed (P3 and P0 swapped, or P2 and P1
+  swapped).
+    The internal-vs-result layout swap is in the final copy block at
+    the end of program3.asm.  Internal scratch is LSB-first
+    (scratch[132]=P0..scratch[135]=P3); result memory is MSB-first
+    (mem[64+R6]=P3..mem[67+R6]=P0).  If you see byte-reversed output,
+    the copy block was edited.  Re-assemble from the original
+    program3.asm.

@@ -1,0 +1,54 @@
+PICO-9 MILESTONE 3 — HOW TO RUN
+================================
+
+This  simulation/  folder is the "ready-to-run" staging area for the M3
+hardware test.  Every subfolder is self-contained — no file swapping
+needed.  Open the program*_sim folder you want, point ModelSim's working
+directory at it, and paste the commands from its commands.txt.
+
+The Milestone 3 .docx report stays where it is in the parent folder.
+
+
+CONTENTS
+--------
+
+  QUARTUS_STEPS.txt
+      One-time Quartus Prime workflow (synthesize, RTL Viewer, screenshots)
+      that applies to all three programs since the hardware is identical.
+
+  program1_sim/                 -> 32 Hamming-distance pairs
+      DUT.sv, ProgCtr.sv, InstROM.sv, Ctrl.sv, RegFile.sv, ALU.sv,
+      dat_mem.sv, JLUT.sv      (the PICO-9 RTL with the M3 Ctrl.sv fix;
+                                JLUT.sv is now fixed hardware that
+                                $readmemb's jlut.txt, like InstROM.sv)
+      mach_code.txt            (Program 1's assembled 9-bit image)
+      jlut.txt                 (Program 1's 8-entry jump table image)
+      test_bench_new.sv        (course Program 1 test bench)
+      commands.txt             (ModelSim commands, screenshots, troubleshooting)
+
+  program2_sim/                 -> 32 arithmetic-difference pairs
+      ... same shape, with Program 2's jlut.txt + mach_code.txt and the
+          test_bench2_new.sv course test bench (JLUT.sv is identical)
+
+  program3_sim/                 -> 16 signed 16x16 multiplies
+      ... same shape, with Program 3's artifacts and test_bench3_new.sv
+
+
+SUGGESTED ORDER
+---------------
+
+  1. Run Quartus once.  See QUARTUS_STEPS.txt.
+     Take the three required RTL screenshots ([A], [B], [C] in that file).
+
+  2. Run Program 1 in ModelSim.  See program1_sim/commands.txt.
+     Take screenshots [P1-a], [P1-b], [P1-c].
+
+  3. Run Program 2.  See program2_sim/commands.txt.
+     Take screenshots [P2-a], [P2-b], [P2-c].
+
+  4. Run Program 3.  See program3_sim/commands.txt.
+     Take screenshots [P3-a], [P3-b], [P3-c].
+
+If a program fails, the bottom of its commands.txt has the most common
+failure modes and how to diagnose them.  The single most likely cause of
+multi-byte arithmetic failures is the Ctrl.sv SUB Cin fix being reverted.

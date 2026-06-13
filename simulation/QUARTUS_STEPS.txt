@@ -1,0 +1,105 @@
+QUARTUS PRIME WORKFLOW — PICO-9 Milestone 3
+============================================
+Apply once.  The hardware is identical for all three programs, so you only
+need to (re-)synthesize once; the Quartus screenshots are reused across
+programs.
+
+The one RTL change from your Milestone 2 Quartus project is a single line
+inside Ctrl.sv (the SUB AluCarryIn is now ~Flags[2] instead of Flags[2]).
+Everything else is byte-for-byte identical.
+
+
+STEPS
+-----
+
+1. Open Quartus Prime.
+
+2. Either open your existing M2 Quartus project, or create a fresh one via
+   File -> New Project Wizard:
+     - Project name:          PICO9_M3
+     - Top-level entity:       DUT
+     - Family / Device:        Cyclone IV E, EP4CE40F29C6
+     - Add design files:       (point at the .sv files listed below)
+
+3. Add (or refresh) these 8 source files from any one of the program_sim
+   folders.  All eight .sv files (JLUT.sv included) are now byte-identical
+   across program1_sim/, program2_sim/, and program3_sim/.  The only
+   per-program files are the data files mach_code.txt and jlut.txt, which
+   Quartus does not need for synthesis to pass.  This is the M3-feedback
+   fix: JLUT.sv no longer changes per program, so synthesis never has to
+   be redone when a jump table updates.
+
+       DUT.sv
+       ProgCtr.sv
+       InstROM.sv
+       Ctrl.sv          (this is the only file that changed from M2)
+       RegFile.sv
+       ALU.sv
+       dat_mem.sv
+       JLUT.sv
+
+   Do NOT add ALU_tb.sv, ProgCtr_tb.sv, or any test_bench*.sv — those are
+   simulation-only and Quartus does not synthesize them.
+
+4. Run Analysis & Synthesis:
+       Processing -> Start -> Start Analysis & Synthesis     (Ctrl+K)
+   Wait for "Analysis & Synthesis was successful".  Some unused-port and
+   no-clock-domain warnings are expected for InstROM / JLUT and harmless.
+
+5. Open the RTL Viewer:
+       Tools -> Netlist Viewers -> RTL Viewer
+
+
+SCREENSHOTS TO TAKE
+-------------------
+
+Required (these go into Section 5 of the Milestone 3 report):
+
+  [A] Top-level DUT schematic.
+      RTL Viewer default view.  Capture the whole canvas at a zoom level
+      where the eight Mux0..Mux7 bit-slices on the left, RegFile + ALU in
+      the middle, and dat_mem in the bottom are all visible.
+      => Replaces / refreshes "DUT top level RTL Viewer schematic" figure.
+
+  [B] Ctrl module schematic (drilled-in).
+      In RTL Viewer, double-click the C1 instance to enter Ctrl.  You
+      should see a new inverter on the AluCarryIn output (this is the M3
+      fix).  Capture the right-hand edge where AluCarryIn leaves the
+      module so the inverter symbol is visible.
+      => Replaces the M2 "Ctrl module" figure in Section 5 Control Decoder.
+
+  [C] Analysis & Synthesis resource usage.
+      Compilation Report tab (auto-opens after synthesis) ->
+      "Analysis & Synthesis" -> "Summary".  Capture the table showing LEs,
+      registers, pins, and memory bits.
+      => Replaces the "Cyclone IV E Analysis and Synthesis resource usage"
+         figure on page 5 of your M2 doc.  Expected numbers are close to
+         the M2 figures (~4079 LEs); the Cin fix changes LE count by <5.
+
+Optional (refresh only if the visual changed):
+
+  [D] Done flop closeup.  RTL Viewer, drill into the done register inside
+      DUT.  Same as M2; reshoot only if you want a perfectly current image.
+
+  [E] Per-module schematics for ProgCtr, InstROM, RegFile, ALU, dat_mem,
+      JLUT, and the inline mux groups.  These are UNCHANGED from M2.  Keep
+      the existing figures — re-take only if you want pixel-perfect
+      consistency with the new Top-level capture.
+
+
+COMMON ISSUES
+-------------
+
+* "Can't find file mach_code.txt" during Analysis & Synthesis.
+    Synthesis does NOT $readmemb the file — it just instantiates an
+    uninitialized ROM.  If Quartus errors, copy any one of the program*_sim
+    mach_code.txt files into the project directory.  This is only needed
+    if you actually program the FPGA; for the report you only need RTL
+    Viewer screenshots, which work fine without it.
+
+* "Top-level module DUT not found."
+    Project Navigator -> right-click DUT.sv -> Set as Top-Level Entity.
+
+* "Multiple definitions of module JLUT."
+    You added JLUT.sv from two of the program_sim folders.  Remove the
+    duplicate from Project Settings -> Files.

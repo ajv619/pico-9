@@ -1,0 +1,129 @@
+PICO-9 listing for program2
+========================================
+
+PC    MACHINE      SOURCE
+0000  010001000  AND R1, R0
+0001  010010000  AND R2, R0
+0002  010011000  AND R3, R0
+0003  010100000  AND R4, R0
+0004  010101000  AND R5, R0
+0005  010111000  AND R7, R0
+0006  010110000  AND R6, R0                ; R6 = 0
+0007  100001110  LDI 0xE
+0008  100011111  LDH 0xF                   ; R1 = 0xFE = -2
+0009  111101000  CLC
+0010  000110001  ADD R6, R1                ; i_ptr = -2 (MOV can't target R6, so build via ADD)
+0011  100001111  LDI 0xF
+0012  100011111  LDH 0xF                   ; R1 = 0xFF
+0013  100101001  MOV R2, R1                ; R2 = 0xFF
+0014  100000010  LDI 2
+0015  100010100  LDH 4                     ; R1 = 0x42 = 66
+0016  101100001  ST R2, [R1]               ; mem[66] = 0xFF
+0017  110111001  INC R1                    ; R1 = 0x43 = 67
+0018  101100001  ST R2, [R1]               ; mem[67] = 0xFF
+0019  011010010  XOR R2, R2                ; R2 = 0
+0020  100000100  LDI 4
+0021  100010100  LDH 4                     ; R1 = 0x44 = 68
+0022  101100001  ST R2, [R1]               ; mem[68] = 0
+0023  110111001  INC R1                    ; R1 = 0x45 = 69
+0024  101100001  ST R2, [R1]               ; mem[69] = 0
+0025  110111110  INC R6
+0026  110111110  INC R6                    ; i += 2
+0027  011111111  XOR R7, R7
+0028  111101000  CLC
+0029  000111110  ADD R7, R6                ; R7 = R6
+0030  100001110  LDI 0xE
+0031  100010011  LDH 3                     ; R1 = 0x3E = 62
+0032  111110000  SEC
+0033  001111001  SUB R7, R1                ; R7 = R6 - 62
+0034  111000111  BEQ J7                    ; done
+0035  011001001  XOR R1, R1
+0036  111101000  CLC
+0037  000001110  ADD R1, R6                ; R1 = i
+0038  110111001  INC R1                    ; R1 = i + 1
+0039  110111001  INC R1                    ; R1 = i + 2
+0040  011111111  XOR R7, R7
+0041  111101000  CLC
+0042  000111001  ADD R7, R1                ; R7 = i + 2 = j_start
+0043  011100100  XOR R4, R4
+0044  111101000  CLC
+0045  000100111  ADD R4, R7                ; R4 = R7
+0046  100000000  LDI 0
+0047  100010100  LDH 4                     ; R1 = 0x40 = 64
+0048  111110000  SEC
+0049  001100001  SUB R4, R1                ; R4 = R7 - 64
+0050  111000101  BEQ J5                    ; back to outer_top
+0051  101000110  LD R2, [R6]               ; R2 = a_hi
+0052  011001001  XOR R1, R1
+0053  111101000  CLC
+0054  000001110  ADD R1, R6
+0055  110111001  INC R1                    ; R1 = i + 1
+0056  101001001  LD R3, [R1]               ; R3 = a_lo
+0057  101010111  LD R4, [R7]               ; R4 = b_hi
+0058  110111111  INC R7
+0059  101011111  LD R5, [R7]               ; R5 = b_lo
+0060  110111111  INC R7                    ; R7 = j + 2
+0061  111110000  SEC
+0062  001011101  SUB R3, R5                ; R3 = a_lo - b_lo ; sets borrow
+0063  001010100  SUB R2, R4                ; R2 = a_hi - b_hi - borrow ; sets N and V for the 16-bit diff
+0064  111010011  BLT J3                    ; J3 = do_negate  (a < b signed, i.e. N xor V)
+0065  111100100  JMP J4                    ; J4 = after_negate
+0066  110100011  NOT R3                    ; R3 = ~R3
+0067  110100010  NOT R2                    ; R2 = ~R2
+0068  110111011  INC R3                    ; R3 += 1 ; sets C = 1 iff R3 was 0xFF (wrap)
+0069  000010000  ADD R2, R0                ; R2 += 0 + Cin (= C from INC)
+0070  100000010  LDI 2
+0071  100010100  LDH 4                     ; R1 = 0x42 = 66
+0072  101010001  LD R4, [R1]               ; R4 = min_hi
+0073  110111001  INC R1                    ; R1 = 67
+0074  101011001  LD R5, [R1]               ; R5 = min_lo
+0075  111110000  SEC
+0076  001101011  SUB R5, R3                ; R5 = min_lo - absDiff_lo
+0077  001100010  SUB R4, R2                ; R4 = min_hi - absDiff_hi - borrow
+0078  111011000  BCS J0                    ; J0 = update_min
+0079  111100001  JMP J1                    ; J1 = after_min
+0080  100000010  LDI 2
+0081  100010100  LDH 4                     ; R1 = 66
+0082  101100001  ST R2, [R1]               ; mem[66] = absDiff_hi
+0083  110111001  INC R1                    ; R1 = 67
+0084  101101001  ST R3, [R1]               ; mem[67] = absDiff_lo
+0085  100000100  LDI 4
+0086  100010100  LDH 4                     ; R1 = 0x44 = 68
+0087  101010001  LD R4, [R1]               ; R4 = max_hi
+0088  110111001  INC R1                    ; R1 = 69
+0089  101011001  LD R5, [R1]               ; R5 = max_lo
+0090  111110000  SEC
+0091  001101011  SUB R5, R3                ; R5 = max_lo - absDiff_lo
+0092  001100010  SUB R4, R2                ; R4 = max_hi - absDiff_hi - borrow
+0093  111011010  BCS J2                    ; skip if max >= absDiff
+0094  100000100  LDI 4
+0095  100010100  LDH 4                     ; R1 = 68
+0096  101100001  ST R2, [R1]               ; mem[68] = absDiff_hi
+0097  110111001  INC R1                    ; R1 = 69
+0098  101101001  ST R3, [R1]               ; mem[69] = absDiff_lo
+0099  111100110  JMP J6                    ; back to inner_top
+0100  111111000  HALT
+
+Labels
+------
+  init                     = 0
+  advance_i                = 25
+  outer_top                = 27
+  inner_top                = 43
+  do_negate                = 66
+  after_negate             = 70
+  update_min               = 80
+  after_min                = 85
+  after_max                = 99
+  done                     = 100
+
+JLUT image
+----------
+  J0 = 80  (0b0001010000)
+  J1 = 85  (0b0001010101)
+  J2 = 99  (0b0001100011)
+  J3 = 66  (0b0001000010)
+  J4 = 70  (0b0001000110)
+  J5 = 25  (0b0000011001)
+  J6 = 43  (0b0000101011)
+  J7 = 100  (0b0001100100)
